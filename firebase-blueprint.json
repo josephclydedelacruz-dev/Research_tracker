@@ -1,0 +1,411 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator account record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified Google account email address of the administrator."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name of the administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was recorded."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator who created this record."
+        }
+      },
+      "required": ["email", "displayName", "createdAt", "createdByUid"]
+    },
+    "ResearcherProfile": {
+      "title": "ResearcherProfile",
+      "description": "Private profile data for a signed-in researcher. Isolated per user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified Google email address of the researcher."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Full name shown to the researcher and admins."
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional university or organization name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "PublicRecord": {
+      "title": "PublicRecord",
+      "description": "Sanitized, approved catalog entry visible to researchers and public visitors. Contains no sensitive files, IC numbers, or internal Drive URLs.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Public research study title."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Non-sensitive scope or general description."
+        },
+        "researchers": {
+          "type": "array",
+          "description": "Bounded list of researcher names (max 10)."
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Full name of the academic institution."
+        },
+        "institutionShort": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Short acronym or institution label."
+        },
+        "divisions": {
+          "type": "array",
+          "description": "Bounded list of division codes (HMD, PDMD, DPD, ROD)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Endorsed", "Validation"],
+          "description": "Public-safe status label."
+        },
+        "dateReceived": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Display date label."
+        },
+        "isoDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10,
+          "description": "ISO date used for sorting."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who published the record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of publication."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "title",
+        "summary",
+        "researchers",
+        "institution",
+        "institutionShort",
+        "divisions",
+        "status",
+        "dateReceived",
+        "isoDate",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SensitiveRecord": {
+      "title": "SensitiveRecord",
+      "description": "Full internal CDRRMD tracker record with IC numbers, scanned filenames, internal notes, and file links. Strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "icNumber": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Internal communication control number."
+        },
+        "dateReceived": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Human-readable date received."
+        },
+        "isoDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10,
+          "description": "ISO date for chronological sorting."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Study or request title."
+        },
+        "hasFormalTitle": {
+          "type": "boolean",
+          "description": "Whether the source submission included a formal title."
+        },
+        "routeDescription": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Internal routing description."
+        },
+        "researchers": {
+          "type": "array",
+          "description": "Bounded list of researcher names (max 10)."
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Full institution name."
+        },
+        "institutionShort": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Short institution label."
+        },
+        "divisions": {
+          "type": "array",
+          "description": "Bounded list of division codes (HMD, PDMD, DPD, ROD)."
+        },
+        "actionTaken": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Internal CDRRMD action taken."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Endorsed", "Validation", "Cancelled"],
+          "description": "Internal workflow status."
+        },
+        "sensitivity": {
+          "type": "string",
+          "enum": ["public", "restricted", "confidential"],
+          "description": "Data sensitivity classification."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 260,
+          "description": "Logged scanned filename or archive reference."
+        },
+        "fileUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional direct restricted file URL."
+        },
+        "internalNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Private department remarks."
+        },
+        "publishedToPublic": {
+          "type": "boolean",
+          "description": "Whether a sanitized copy is published in publicRecords."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who logged this record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when logged."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "icNumber",
+        "dateReceived",
+        "isoDate",
+        "title",
+        "hasFormalTitle",
+        "routeDescription",
+        "researchers",
+        "institution",
+        "institutionShort",
+        "divisions",
+        "actionTaken",
+        "status",
+        "sensitivity",
+        "fileName",
+        "fileUrl",
+        "internalNotes",
+        "publishedToPublic",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedGrant": {
+      "title": "SharedGrant",
+      "description": "Admin-issued access grant sharing one specific document link and note with one verified researcher email.",
+      "type": "object",
+      "properties": {
+        "recordId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced sensitive record document ID."
+        },
+        "recordTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Title of the shared study or document."
+        },
+        "researcherEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified Google email of the researcher granted access."
+        },
+        "fileLabel": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Display label for the shared file."
+        },
+        "fileUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Specific document URL shared with this researcher."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional instruction or expiry note for the researcher."
+        },
+        "grantedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID who issued the share grant."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when shared."
+        }
+      },
+      "required": [
+        "recordId",
+        "recordTitle",
+        "researcherEmail",
+        "fileLabel",
+        "fileUrl",
+        "note",
+        "grantedByUid",
+        "createdAt"
+      ]
+    },
+    "PrivateSetting": {
+      "title": "PrivateSetting",
+      "description": "Restricted department configuration including private Google Drive repository coordinates. Strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "driveFolderUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Restricted Google Drive folder URL."
+        },
+        "driveFolderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Google Drive folder ID."
+        },
+        "seedCompleted": {
+          "type": "boolean",
+          "description": "Sentinel flag preventing accidental duplicate starter imports."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID who last updated settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "driveFolderUrl",
+        "driveFolderId",
+        "seedCompleted",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted admin allowlist documents keyed by UID."
+    },
+    "/researcherProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/ResearcherProfile" },
+      "description": "Private researcher profiles isolated per owner UID and admins."
+    },
+    "/publicRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/PublicRecord" },
+      "description": "Sanitized research catalog entries readable by public visitors and researchers; writable only by admins."
+    },
+    "/sensitiveRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/SensitiveRecord" },
+      "description": "Full sensitive tracker records, IC numbers, scanned filenames, and private notes; strictly admin-only."
+    },
+    "/sharedGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/SharedGrant" },
+      "description": "Per-researcher document access grants readable only by the matching verified researcher email or admins."
+    },
+    "/privateSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PrivateSetting" },
+      "description": "Restricted department Drive repository settings; strictly admin-only."
+    }
+  }
+}

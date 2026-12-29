@@ -1,11 +1,25 @@
-<div align="center">
+# Butuan City CDRRMD Research Library
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Public research library, request tracker, document repository, and online submission portal for the Butuan City Disaster Risk Reduction and Management Department.
 
-  <h1>Built with AI Studio</h2>
+## Local Development
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+```bash
+npm install
+npm run dev
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Production Build
 
-</div>
+```bash
+npm run build
+```
+
+The compiled static site is output to `dist/`.
+
+## Deploying to GitHub Pages
+
+1. Push this repository to GitHub (including `.github/workflows/deploy.yml`).
+2. In your repository, go to **Settings → Pages**.
+3. Under **Build and deployment → Source**, select **GitHub Actions**.
+4. Run the **Deploy to GitHub Pages** workflow (or push a new commit to `main`).

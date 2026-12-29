@@ -1,0 +1,347 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Security Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedSignedIn() && request.auth.uid == uid;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedSignedIn()
+        && request.auth.token.email is string
+        && authEmailLower() in ['ldforgaming20@gmail.com', 'cdrrmo.jerrychopalero@gmail.com'];
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedSignedIn()
+            && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidEmail(val) {
+      return val is string
+        && val.size() >= 5
+        && val.size() <= 200
+        && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string
+        && val.size() <= 500
+        && (val.size() == 0 || val.matches('^https://.*$'));
+    }
+
+    function isValidIsoDate(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidResearchersList(list) {
+      return list is list
+        && list.size() <= 10
+        && (list.size() == 0 || (list[0] is string && list[0].size() <= 120));
+    }
+
+    function isValidDivisionsList(list) {
+      return list is list
+        && list.size() <= 4
+        && list.hasOnly(['HMD', 'PDMD', 'DPD', 'ROD']);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'createdAt', 'createdByUid'])
+        && data.keys().hasOnly(['email', 'displayName', 'createdAt', 'createdByUid'])
+        && isValidEmail(data.email)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && isValidId(data.createdByUid);
+    }
+
+    function isValidResearcherProfile(data, targetUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'institution', 'createdAt', 'updatedAt'])
+        && data.uid == targetUid
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && (!('institution' in data) || (data.institution is string && data.institution.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicRecord(data) {
+      return data.keys().hasAll([
+          'title', 'summary', 'researchers', 'institution', 'institutionShort',
+          'divisions', 'status', 'dateReceived', 'isoDate',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'summary', 'researchers', 'institution', 'institutionShort',
+          'divisions', 'status', 'dateReceived', 'isoDate',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 300
+        && data.summary is string && data.summary.size() <= 600
+        && isValidResearchersList(data.researchers)
+        && data.institution is string && data.institution.size() <= 200
+        && data.institutionShort is string && data.institutionShort.size() <= 40
+        && isValidDivisionsList(data.divisions)
+        && data.status in ['Endorsed', 'Validation']
+        && data.dateReceived is string && data.dateReceived.size() <= 40
+        && isValidIsoDate(data.isoDate)
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSensitiveRecord(data) {
+      return data.keys().hasAll([
+          'icNumber', 'dateReceived', 'isoDate', 'title', 'hasFormalTitle',
+          'routeDescription', 'researchers', 'institution', 'institutionShort',
+          'divisions', 'actionTaken', 'status', 'sensitivity',
+          'fileName', 'fileUrl', 'internalNotes', 'publishedToPublic',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'icNumber', 'dateReceived', 'isoDate', 'title', 'hasFormalTitle',
+          'routeDescription', 'researchers', 'institution', 'institutionShort',
+          'divisions', 'actionTaken', 'status', 'sensitivity',
+          'fileName', 'fileUrl', 'internalNotes', 'publishedToPublic',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.icNumber is string && data.icNumber.size() <= 60
+        && data.dateReceived is string && data.dateReceived.size() <= 40
+        && isValidIsoDate(data.isoDate)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 300
+        && data.hasFormalTitle is bool
+        && data.routeDescription is string && data.routeDescription.size() <= 600
+        && isValidResearchersList(data.researchers)
+        && data.institution is string && data.institution.size() <= 200
+        && data.institutionShort is string && data.institutionShort.size() <= 40
+        && isValidDivisionsList(data.divisions)
+        && data.actionTaken is string && data.actionTaken.size() <= 200
+        && data.status in ['Endorsed', 'Validation', 'Cancelled']
+        && data.sensitivity in ['public', 'restricted', 'confidential']
+        && data.fileName is string && data.fileName.size() <= 260
+        && isValidOptionalUrl(data.fileUrl)
+        && data.internalNotes is string && data.internalNotes.size() <= 1000
+        && data.publishedToPublic is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedGrant(data) {
+      return data.keys().hasAll([
+          'recordId', 'recordTitle', 'researcherEmail', 'fileLabel',
+          'fileUrl', 'note', 'grantedByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recordId', 'recordTitle', 'researcherEmail', 'fileLabel',
+          'fileUrl', 'note', 'grantedByUid', 'createdAt'
+        ])
+        && isValidId(data.recordId)
+        && data.recordTitle is string && data.recordTitle.size() >= 2 && data.recordTitle.size() <= 300
+        && isValidEmail(data.researcherEmail)
+        && data.fileLabel is string && data.fileLabel.size() <= 200
+        && isValidOptionalUrl(data.fileUrl)
+        && data.note is string && data.note.size() <= 500
+        && isValidId(data.grantedByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPrivateSetting(data) {
+      return data.keys().hasAll([
+          'driveFolderUrl', 'driveFolderId', 'seedCompleted', 'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'driveFolderUrl', 'driveFolderId', 'seedCompleted', 'updatedByUid', 'updatedAt'
+        ])
+        && isValidOptionalUrl(data.driveFolderUrl)
+        && data.driveFolderId is string
+        && data.driveFolderId.size() <= 128
+        && data.driveFolderId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.seedCompleted is bool
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- 1. Trusted Admin Allowlist ----------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName']);
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // ---------- 2. Researcher Profiles (PII Isolated) ----------
+    match /researcherProfiles/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidResearcherProfile(incoming(), uid)
+        && request.auth.token.email is string
+        && incoming().email.lower() == authEmailLower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidResearcherProfile(incoming(), uid)
+        && isValidId(uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(uid) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'institution', 'updatedAt']);
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // ---------- 3. Public Research Catalog (Sanitized) ----------
+    match /publicRecords/{recordId} {
+      allow get: if isValidId(recordId);
+      allow list: if resource.data.status in ['Endorsed', 'Validation'];
+      allow create: if isAdmin()
+        && isValidId(recordId)
+        && isValidPublicRecord(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(recordId)
+        && isValidPublicRecord(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'summary', 'researchers', 'institution', 'institutionShort',
+          'divisions', 'status', 'dateReceived', 'isoDate', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // ---------- 4. Sensitive Internal Tracker (Admin Only) ----------
+    match /sensitiveRecords/{recordId} {
+      allow get: if isAdmin() && isValidId(recordId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(recordId)
+        && isValidSensitiveRecord(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(recordId)
+        && isValidSensitiveRecord(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'icNumber', 'dateReceived', 'isoDate', 'title', 'hasFormalTitle',
+          'routeDescription', 'researchers', 'institution', 'institutionShort',
+          'divisions', 'actionTaken', 'status', 'sensitivity',
+          'fileName', 'fileUrl', 'internalNotes', 'publishedToPublic', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // ---------- 5. Per-Researcher Document Share Grants ----------
+    match /sharedGrants/{grantId} {
+      allow get: if isValidId(grantId)
+        && (isAdmin()
+            || (isVerifiedSignedIn()
+                && request.auth.token.email is string
+                && existing().researcherEmail == authEmailLower()));
+      allow list: if isAdmin()
+        || (isVerifiedSignedIn()
+            && request.auth.token.email is string
+            && resource.data.researcherEmail == authEmailLower());
+      allow create: if isAdmin()
+        && isValidId(grantId)
+        && isValidSharedGrant(incoming())
+        && exists(/databases/$(database)/documents/sensitiveRecords/$(incoming().recordId))
+        && incoming().researcherEmail == incoming().researcherEmail.lower()
+        && incoming().grantedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(grantId)
+        && isValidSharedGrant(incoming())
+        && incoming().researcherEmail == incoming().researcherEmail.lower()
+        && incoming().recordId == existing().recordId
+        && incoming().grantedByUid == existing().grantedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'recordTitle', 'researcherEmail', 'fileLabel', 'fileUrl', 'note'
+        ]);
+      allow delete: if isAdmin() && isValidId(grantId);
+    }
+
+    // ---------- 6. Private Department Settings (Admin Only) ----------
+    match /privateSettings/{settingId} {
+      allow get: if isAdmin() && isValidId(settingId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidPrivateSetting(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidPrivateSetting(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'driveFolderUrl', 'driveFolderId', 'seedCompleted', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}

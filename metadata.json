@@ -1,0 +1,6 @@
+{
+  "name": "Butuan City CDRRMD Research Library",
+  "description": "Public research library, request tracker, document repository, and submission portal for the Butuan City Disaster Risk Reduction and Management Department.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
